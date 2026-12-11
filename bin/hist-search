@@ -1,0 +1,121 @@
+#!/usr/bin/env bash
+# Front end for the timestamped history helpers in lib/history.sh.
+set -euo pipefail
+
+SELF_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+# shellcheck source=../lib/history.sh
+. "$SELF_DIR/../lib/history.sh"
+
+usage() {
+  cat <<'USAGE'
+hist-search [options]
+
+  -q, --query TEXT   case-insensitive substring filter
+  -n, --limit N      maximum rows to print (default 20)
+  -f, --file PATH    history store to read
+  -c, --config PATH  YAML config providing limit and history_file
+  -a, --add TEXT     append one timestamped entry
+  -s, --stats        print store path, entry count, unique count
+  -h, --help         show this help
+USAGE
+}
+
+need_value() {
+  if [ "$#" -lt 2 ]; then
+    printf 'missing value for %s\n' "$1" >&2
+    exit 2
+  fi
+}
+
+print_rows() {
+  local query="$1" limit="$2" ts cmd
+  hist_search "$query" "$limit" | while IFS=$'\t' read -r ts cmd; do
+    if [ -n "$ts" ]; then
+      printf '%s  %s\n' "$ts" "$cmd"
+    fi
+  done
+}
+
+show_stats() {
+  local total=0 unique=0
+  if [ -f "$HIST_FILE" ]; then
+    total=$(wc -l <"$HIST_FILE" | tr -d ' ')
+    unique=$(hist_dedup <"$HIST_FILE" | wc -l | tr -d ' ')
+  fi
+  printf 'store: %s\n' "$HIST_FILE"
+  printf 'entries: %s\n' "$total"
+  printf 'unique: %s\n' "$unique"
+}
+
+query=""
+limit=20
+config=""
+add_value=""
+action=print
+
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    -q|--query)
+      need_value "$@"
+      query=$2
+      shift 2
+      ;;
+    -n|--limit)
+      need_value "$@"
+      limit=$2
+      shift 2
+      ;;
+    -f|--file)
+      need_value "$@"
+      HIST_FILE=$2
+      shift 2
+      ;;
+    -c|--config)
+      need_value "$@"
+      config=$2
+      shift 2
+      ;;
+    -a|--add)
+      need_value "$@"
+      add_value=$2
+      action=add
+      shift 2
+      ;;
+    -s|--stats)
+      action=stats
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      printf 'unknown option: %s\n' "$1" >&2
+      exit 2
+      ;;
+  esac
+done
+
+if [ -n "$config" ]; then
+  hist_load_config "$config"
+fi
+
+case "$limit" in
+  ''|*[!0-9]*)
+    printf 'limit must be a positive integer\n' >&2
+    exit 2
+    ;;
+esac
+
+case "$action" in
+  add)
+    hist_append "$add_value"
+    ;;
+  stats)
+    show_stats
+    ;;
+  *)
+    hist_ensure_store
+    print_rows "$query" "$limit"
+    ;;
+esac
