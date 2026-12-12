@@ -1,0 +1,25 @@
+# shellcheck shell=bash
+# Source from ~/.bashrc to record timestamped, deduplicated history.
+# The hook does one history read and at most one append per prompt.
+
+HIST_HELPERS_DIR="${HIST_HELPERS_DIR:-$HOME/.config/hist-helpers}"
+
+if [ -r "$HIST_HELPERS_DIR/lib/history.sh" ]; then
+  # shellcheck source=lib/history.sh
+  . "$HIST_HELPERS_DIR/lib/history.sh"
+fi
+
+hist_record_last() {
+  local entry
+  entry=$(HISTTIMEFORMAT= builtin history 1)
+  entry=${entry#"${entry%%[![:space:]]*}"}
+  entry=${entry#* }
+  case "$entry" in
+    ''|hist_record_last*) return 0 ;;
+  esac
+  hist_append "$entry"
+}
+
+if [ -n "${BASH_VERSION:-}" ]; then
+  PROMPT_COMMAND="hist_record_last${PROMPT_COMMAND:+; $PROMPT_COMMAND}"
+fi
