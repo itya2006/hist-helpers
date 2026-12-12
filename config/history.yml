@@ -1,0 +1,10 @@
+# hist-helpers configuration.
+# Loaded by bin/hist-search --config; unknown keys are ignored.
+
+limit: 2000
+
+# Absolute path to the timestamped store. Empty means the default
+# $XDG_DATA_HOME/hist-helpers/history.tsv location.
+history_file: ""
+
+# Rows are stored as: ISO-8601 UTC timestamp, TAB, normalized command.
